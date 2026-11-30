@@ -52,6 +52,20 @@ func TestValidateHomeNoticeImage(t *testing.T) {
 	})
 }
 
+func TestReadSiteImageEnforcesConfiguredSizeLimit(t *testing.T) {
+	fileHeader := &multipart.FileHeader{
+		Size: int64(maxHomeNoticeImageSize) + 1,
+	}
+	_, err := readSiteImage(fileHeader, maxHomeNoticeImageSize)
+	if err == nil || !strings.Contains(err.Error(), "5 MB") {
+		t.Fatalf("expected 5 MB size limit error, got %v", err)
+	}
+
+	if maxHomeNoticeImageSize != 5<<20 {
+		t.Fatalf("expected home notice image limit to be 5 MB, got %d", maxHomeNoticeImageSize)
+	}
+}
+
 func TestUploadAndGetHomeNoticeImage(t *testing.T) {
 	t.Setenv("SITE_ASSET_DIR", t.TempDir())
 

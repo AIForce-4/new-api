@@ -27,13 +27,25 @@ import {
 } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { getRelativeTime } from '../../helpers';
-import { marked } from 'marked';
+import { marked, Renderer } from 'marked';
 import {
   IllustrationNoContent,
   IllustrationNoContentDark,
 } from '@douyinfe/semi-illustrations';
 import { StatusContext } from '../../context/Status';
 import { Bell, Megaphone } from 'lucide-react';
+
+const escapeHtml = (value) =>
+  String(value || '').replace(/[&<>"']/g, (character) => {
+    const replacements = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return replacements[character];
+  });
 
 const NoticeModal = ({
   visible,
@@ -46,14 +58,28 @@ const NoticeModal = ({
 }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const [imagePreview, setImagePreview] = useState(null);
 
   const [statusState] = useContext(StatusContext);
 
   const announcements = statusState?.status?.announcements || [];
   const homeNotice = homeNoticeOverride || statusState?.status?.home_notice;
+  const noticeRenderer = useMemo(() => {
+    const renderer = new Renderer();
+    renderer.image = (href, title, text) => {
+      const safeCaption = escapeHtml(text);
+      const titleAttribute = title ? ` title="${escapeHtml(title)}"` : '';
+      return `<span class="notice-modal__image-figure"><img src="${escapeHtml(href)}" alt="${safeCaption}"${titleAttribute}/>${safeCaption ? `<span class="notice-modal__image-caption">${safeCaption}</span>` : ''}</span>`;
+    };
+    return renderer;
+  }, []);
   const noticeContent = useMemo(
-    () => marked.parse(homeNotice?.content || ''),
-    [homeNotice?.content],
+    () =>
+      marked.parse(homeNotice?.content || '', {
+        breaks: true,
+        renderer: noticeRenderer,
+      }),
+    [homeNotice?.content, noticeRenderer],
   );
   const qrCodeImageURL = homeNotice?.qr_code_image_url?.trim() || '';
   const qrCodeCaption =
@@ -91,6 +117,15 @@ const NoticeModal = ({
     onClose();
   };
 
+  const handleNoticeContentClick = (event) => {
+    if (event.target instanceof HTMLImageElement) {
+      setImagePreview({
+        src: event.target.currentSrc || event.target.src,
+        alt: event.target.alt,
+      });
+    }
+  };
+
   useEffect(() => {
     if (visible) {
       setActiveTab(defaultTab);
@@ -124,10 +159,15 @@ const NoticeModal = ({
           .join(' ')}
       >
         {noticeContent ? (
-          <div
-            dangerouslySetInnerHTML={{ __html: noticeContent }}
-            className='notice-content-scroll notice-modal__content'
-          />
+          <Timeline mode='left'>
+            <Timeline.Item type='default'>
+              <div
+                dangerouslySetInnerHTML={{ __html: noticeContent }}
+                className='notice-content-scroll notice-modal__content'
+                onClick={handleNoticeContentClick}
+              />
+            </Timeline.Item>
+          </Timeline>
         ) : null}
         {qrCodeImageURL ? (
           <aside className='notice-modal__qr-card'>
@@ -203,49 +243,68 @@ const NoticeModal = ({
   };
 
   return (
-    <Modal
-      className='notice-modal'
-      title={
-        <div className='flex items-center justify-between w-full'>
-          <span>{t('系统公告')}</span>
-          <Tabs activeKey={activeTab} onChange={setActiveTab} type='button'>
-            <TabPane
-              tab={
-                <span className='flex items-center gap-1'>
-                  <Bell size={14} /> {t('通知')}
-                </span>
-              }
-              itemKey='inApp'
-            />
-            <TabPane
-              tab={
-                <span className='flex items-center gap-1'>
-                  <Megaphone size={14} /> {t('系统公告')}
-                </span>
-              }
-              itemKey='system'
-            />
-          </Tabs>
-        </div>
-      }
-      visible={visible}
-      onCancel={onClose}
-      footer={
-        <div className='flex justify-end'>
-          {!previewMode ? (
-            <Button type='secondary' onClick={handleCloseTodayNotice}>
-              {t('今日关闭')}
+    <>
+      <Modal
+        className='notice-modal'
+        title={
+          <div className='flex items-center justify-between w-full'>
+            <span>{t('系统公告')}</span>
+            <Tabs activeKey={activeTab} onChange={setActiveTab} type='button'>
+              <TabPane
+                tab={
+                  <span className='flex items-center gap-1'>
+                    <Bell size={14} /> {t('通知')}
+                  </span>
+                }
+                itemKey='inApp'
+              />
+              <TabPane
+                tab={
+                  <span className='flex items-center gap-1'>
+                    <Megaphone size={14} /> {t('系统公告')}
+                  </span>
+                }
+                itemKey='system'
+              />
+            </Tabs>
+          </div>
+        }
+        visible={visible}
+        onCancel={onClose}
+        footer={
+          <div className='flex justify-end'>
+            {!previewMode ? (
+              <Button type='secondary' onClick={handleCloseTodayNotice}>
+                {t('今日关闭')}
+              </Button>
+            ) : null}
+            <Button type='primary' onClick={onClose}>
+              {previewMode ? t('关闭预览') : t('关闭公告')}
             </Button>
-          ) : null}
-          <Button type='primary' onClick={onClose}>
-            {previewMode ? t('关闭预览') : t('关闭公告')}
-          </Button>
-        </div>
-      }
-      size={isMobile ? 'full-width' : 'large'}
-    >
-      {renderBody()}
-    </Modal>
+          </div>
+        }
+        size={isMobile ? 'full-width' : 'large'}
+        width={isMobile ? '100%' : 960}
+      >
+        {renderBody()}
+      </Modal>
+      <Modal
+        className='notice-image-preview-modal'
+        visible={Boolean(imagePreview)}
+        onCancel={() => setImagePreview(null)}
+        footer={null}
+        centered
+        width={isMobile ? '96vw' : 1100}
+      >
+        {imagePreview ? (
+          <img
+            src={imagePreview.src}
+            alt={imagePreview.alt}
+            className='notice-image-preview-modal__image'
+          />
+        ) : null}
+      </Modal>
+    </>
   );
 };
 

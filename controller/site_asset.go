@@ -23,7 +23,8 @@ import (
 )
 
 const (
-	maxHomeNoticeImageSize       = 2 << 20
+	maxHomeNoticeImageSize       = 5 << 20
+	maxGroupPromoImageSize       = 2 << 20
 	minHomeNoticeImageDimension  = 64
 	maxHomeNoticeImageDimension  = 4096
 	homeNoticeAssetRoutePrefix   = "/api/site_asset/"
@@ -124,9 +125,9 @@ func validateHomeNoticeImage(data []byte) (string, error) {
 	}
 }
 
-func readSiteImage(fileHeader *multipart.FileHeader) ([]byte, error) {
-	if fileHeader.Size <= 0 || fileHeader.Size > maxHomeNoticeImageSize {
-		return nil, fmt.Errorf("图片大小不能超过 2 MB")
+func readSiteImage(fileHeader *multipart.FileHeader, maxSize int) ([]byte, error) {
+	if fileHeader.Size <= 0 || fileHeader.Size > int64(maxSize) {
+		return nil, fmt.Errorf("图片大小不能超过 %d MB", maxSize/(1<<20))
 	}
 
 	file, err := fileHeader.Open()
@@ -135,12 +136,12 @@ func readSiteImage(fileHeader *multipart.FileHeader) ([]byte, error) {
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, maxHomeNoticeImageSize+1))
+	data, err := io.ReadAll(io.LimitReader(file, int64(maxSize)+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxHomeNoticeImageSize {
-		return nil, fmt.Errorf("图片大小不能超过 2 MB")
+	if len(data) > maxSize {
+		return nil, fmt.Errorf("图片大小不能超过 %d MB", maxSize/(1<<20))
 	}
 	return data, nil
 }
@@ -192,7 +193,7 @@ func UploadHomeNoticeImage(c *gin.Context) {
 		return
 	}
 
-	data, err := readSiteImage(fileHeader)
+	data, err := readSiteImage(fileHeader, maxHomeNoticeImageSize)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
@@ -393,7 +394,7 @@ func UploadGroupPromoImage(c *gin.Context) {
 		})
 		return
 	}
-	data, err := readSiteImage(fileHeader)
+	data, err := readSiteImage(fileHeader, maxGroupPromoImageSize)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,

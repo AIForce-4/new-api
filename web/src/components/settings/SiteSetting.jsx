@@ -76,6 +76,7 @@ const SiteSetting = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingNoticeImage, setUploadingNoticeImage] = useState(false);
   const [groupPromoSettings, setGroupPromoSettings] = useState(
     DEFAULT_GROUP_PROMO_SETTINGS,
   );
@@ -84,6 +85,9 @@ const SiteSetting = () => {
   const [noticePreviewVisible, setNoticePreviewVisible] = useState(false);
   const [groupPromoPreviewVisible, setGroupPromoPreviewVisible] =
     useState(false);
+  const noticeImageInputRef = useRef(null);
+  const noticeContentTextAreaRef = useRef(null);
+  const noticeContentSelectionRef = useRef({ start: 0, end: 0 });
   const qrFileInputRef = useRef(null);
   const groupPromoFileInputRefs = useRef({});
 
@@ -160,6 +164,50 @@ const SiteSetting = () => {
     }));
   };
 
+  const captureNoticeContentSelection = (event) => {
+    const { currentTarget } = event;
+    noticeContentSelectionRef.current = {
+      start: currentTarget.selectionStart,
+      end: currentTarget.selectionEnd,
+    };
+  };
+
+  const insertNoticeImage = (url) => {
+    const textarea = noticeContentTextAreaRef.current;
+    const currentContent = textarea?.value ?? settings.content ?? '';
+    const selection = textarea
+      ? {
+          start: textarea.selectionStart,
+          end: textarea.selectionEnd,
+        }
+      : noticeContentSelectionRef.current;
+    const start = Math.min(selection.start, currentContent.length);
+    const end = Math.min(selection.end, currentContent.length);
+    const contentBefore = currentContent.slice(0, start);
+    const contentAfter = currentContent.slice(end);
+    const caption = '图片说明';
+    const markdown = `![${caption}](${url})`;
+    const prefixBreak =
+      contentBefore && !contentBefore.endsWith('\n') ? '\n\n' : '';
+    const suffixBreak =
+      contentAfter && !contentAfter.startsWith('\n') ? '\n\n' : '';
+    const nextContent = `${contentBefore}${prefixBreak}${markdown}${suffixBreak}${contentAfter}`;
+    const captionStart = contentBefore.length + prefixBreak.length + 2;
+
+    setSettings((current) => ({
+      ...current,
+      content: nextContent,
+    }));
+
+    window.requestAnimationFrame(() => {
+      if (!textarea) {
+        return;
+      }
+      textarea.focus();
+      textarea.setSelectionRange(captionStart, captionStart + caption.length);
+    });
+  };
+
   const saveSettings = async () => {
     if (
       settings.enabled &&
@@ -233,6 +281,40 @@ const SiteSetting = () => {
       showError(error.message || t('二维码上传失败'));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const uploadNoticeImage = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      showError(t('仅支持 PNG、JPG 或 WebP 图片'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showError(t('图片大小不能超过 5 MB'));
+      return;
+    }
+
+    setUploadingNoticeImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await API.post('/api/option/home_notice/image', formData);
+      const { success, message, data } = res.data;
+      if (!success || !data?.url) {
+        showError(message || t('公告图片上传失败'));
+        return;
+      }
+      insertNoticeImage(data.url);
+      showSuccess(t('图片已插入公告内容'));
+    } catch (error) {
+      showError(error.message || t('公告图片上传失败'));
+    } finally {
+      setUploadingNoticeImage(false);
     }
   };
 
@@ -461,7 +543,7 @@ const SiteSetting = () => {
                 <Banner
                   type='info'
                   description={t(
-                    '管理员可配置官网首次访问弹窗。公告支持 Markdown 和 HTML，二维码可直接上传 PNG、JPG 或 WebP 图片。',
+                    '管理员可配置官网首次访问弹窗。公告支持 Markdown/HTML，可上传多张截图并插入正文。',
                   )}
                   closeIcon={null}
                   style={{ marginBottom: 20 }}
@@ -481,13 +563,37 @@ const SiteSetting = () => {
                 <label className='site-setting-field'>
                   <Text strong>{t('公告内容')}</Text>
                   <TextArea
+                    ref={noticeContentTextAreaRef}
                     placeholder={t('输入公告内容，支持 Markdown 和 HTML')}
                     value={settings.content}
                     onChange={updateSetting('content')}
+                    onSelect={captureNoticeContentSelection}
+                    onBlur={captureNoticeContentSelection}
                     autosize={{ minRows: 6, maxRows: 16 }}
                     style={{ fontFamily: 'JetBrains Mono, Consolas' }}
                   />
                 </label>
+                <div className='site-setting-image-toolbar'>
+                  <input
+                    ref={noticeImageInputRef}
+                    type='file'
+                    accept='image/png,image/jpeg,image/webp'
+                    hidden
+                    onChange={uploadNoticeImage}
+                  />
+                  <Button
+                    icon={<Upload size={16} />}
+                    loading={uploadingNoticeImage}
+                    onClick={() => noticeImageInputRef.current?.click()}
+                  >
+                    {t('上传并插入图片')}
+                  </Button>
+                  <Text type='tertiary'>
+                    {t(
+                      '支持 PNG、JPG、WebP，单张不超过 5 MB。图片会插入到光标位置，可在 Markdown 中调整位置和图片说明。',
+                    )}
+                  </Text>
+                </div>
                 <div className='site-setting-upload-row'>
                   <div>
                     <Text strong>{t('公告二维码')}</Text>

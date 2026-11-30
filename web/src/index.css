@@ -857,9 +857,20 @@ html.dark .sbg-variant-green {
 
 .notice-modal__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+  width: 100%;
+}
+
+.notice-modal__layout > .semi-timeline {
+  width: 100%;
+}
+
+.notice-modal__layout .semi-timeline-item-content {
+  box-sizing: border-box;
+  min-width: 0;
+  width: calc(100% - 25px);
 }
 
 .notice-modal__layout--qr-only {
@@ -868,12 +879,44 @@ html.dark .sbg-variant-green {
 }
 
 .notice-modal__content {
-  max-height: 55vh;
-  overflow-y: auto;
-  padding-right: 8px;
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.notice-modal__content img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(68vh, 760px);
+  margin: 0 auto;
+  border-radius: 14px;
+  background: var(--app-surface-muted);
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.notice-modal__image-figure {
+  display: block;
+  width: 100%;
+  margin: 20px auto;
+}
+
+.notice-modal__image-caption {
+  display: block;
+  margin-top: 8px;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
 }
 
 .notice-modal__qr-card {
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto;
   padding: 16px;
   border: 1px solid var(--app-border);
   border-radius: 20px;
@@ -906,6 +949,8 @@ html.dark .sbg-variant-green {
 }
 
 .notice-modal .semi-modal-body-wrapper {
+  max-height: min(72vh, 800px);
+  overflow-y: auto;
   background: transparent !important;
 }
 
@@ -957,6 +1002,19 @@ html.dark .notice-modal .semi-timeline-item-content a {
   color: var(--app-text-muted);
 }
 
+.notice-image-preview-modal .semi-modal-body-wrapper {
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.notice-image-preview-modal__image {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
 .site-setting-switch-row {
   display: flex;
   align-items: center;
@@ -999,6 +1057,18 @@ html.dark .notice-modal .semi-timeline-item-content a {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
+}
+
+.site-setting-image-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 20px;
+}
+
+.site-setting-image-toolbar .semi-typography {
+  flex: 1 1 320px;
 }
 
 .site-setting-qr-preview {
@@ -1065,7 +1135,12 @@ html.dark .notice-modal .semi-timeline-item-content a {
   }
 
   .notice-modal__content {
-    max-height: 45vh;
+    max-height: none;
+  }
+
+  .notice-modal .semi-modal-body-wrapper {
+    max-height: calc(100vh - 190px);
+    max-height: calc(100dvh - 190px);
   }
 
   .notice-modal__qr-card {
