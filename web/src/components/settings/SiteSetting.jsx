@@ -594,7 +594,7 @@ const SiteSetting = () => {
                     )}
                   </Text>
                 </div>
-                <div className='site-setting-upload-row'>
+                {/* <div className='site-setting-upload-row'>
                   <div>
                     <Text strong>{t('公告二维码')}</Text>
                     <div className='site-setting-switch-row__description'>
@@ -634,15 +634,15 @@ const SiteSetting = () => {
                       </Button>
                     </div>
                   </div>
-                ) : null}
-                <label className='site-setting-field'>
+                ) : null} */}
+                {/* <label className='site-setting-field'>
                   <Text strong>{t('二维码说明')}</Text>
                   <Input
                     placeholder={t('例如：微信扫码添加客服')}
                     value={settings.qr_code_caption}
                     onChange={updateSetting('qr_code_caption')}
                   />
-                </label>
+                </label> */}
                 <div className='site-setting-actions'>
                   <Button onClick={() => setNoticePreviewVisible(true)}>
                     {t('预览官网公告')}
